@@ -4,6 +4,8 @@
 
 - **Hidden code:** auto-run hooks, invisible instructions, packed or binary code
 - **Data theft:** credential access, environment dumps, suspicious destinations
+- **Reputation and reviews:** project age, maintenance, issue complaints, outside feedback
+- **Fit:** compares what the project really does with what you need, before you install it
 - **Token waste:** huge instruction files, forced loops, "read everything", extra agents
 
 Read-only, standard library only, no dependencies. The scanner runs before the AI reads the target, and by default prints locations rather than file contents.
@@ -17,19 +19,20 @@ Read-only, standard library only, no dependencies. The scanner runs before the A
 
 Or copy `skills/repo-guard` into `~/.claude/skills/`.
 
-Then ask: *"Use repo-guard on https://github.com/owner/project"*
+Then ask: *"Use repo-guard on https://github.com/owner/project. I need it to ..."*
 
 ## Command line
 
 ```
 python3 -I skills/repo-guard/scripts/scan.py <https URL or directory> [--json] [--excerpts]
+python3 -I skills/repo-guard/scripts/reputation.py https://github.com/owner/repo
 ```
 
 Exit codes: 0 no red flags, 1 review, 2 block, 3 incomplete. Needs Python 3.8+ (and git for URLs).
 
 ## Limits
 
-Static pattern checks only. They can miss new or well-disguised attacks and can flag harmless code. Dependencies, submodules, remote downloads and git history are not analysed. **A clean result is not proof of safety.** Run unknown code in a sandbox.
+Static pattern checks only. They can miss new or well-disguised attacks and can flag harmless code. Dependencies, submodules, remote downloads and git history are not analysed. Reputation uses GitHub's public API without a token (about 60 requests per hour, so roughly 12 checks). Stars and reviews can be faked. **A clean result is not proof of safety.** Run unknown code in a sandbox.
 
 ## Scanning repo-guard itself
 
