@@ -1,0 +1,7 @@
+{
+  "name": "repo-guard",
+  "description": "Vet a repository before you use it: hidden code, data theft, token waste.",
+  "version": "0.1.0",
+  "author": { "name": "Mahmoud Hajri" },
+  "license": "MIT"
+}

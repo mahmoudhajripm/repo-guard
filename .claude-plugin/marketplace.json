@@ -1,0 +1,5 @@
+{
+  "name": "repo-guard",
+  "owner": { "name": "Mahmoud Hajri" },
+  "plugins": [ { "name": "repo-guard", "source": "./", "description": "Vet a repository before you use it." } ]
+}
