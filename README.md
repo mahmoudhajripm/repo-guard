@@ -13,7 +13,7 @@ Read-only, standard library only, no dependencies. The scanner runs before the A
 ## Install (Claude Code)
 
 ```
-/plugin marketplace add YOUR_GITHUB_USERNAME/repo-guard
+/plugin marketplace add mahmoudhajripm/repo-guard
 /plugin install repo-guard@repo-guard
 ```
 
