@@ -58,6 +58,12 @@ Vérifiez un dépôt **avant** de l'utiliser : code caché, vol ou envoi de donn
 
 </div>
 
+## Contact
+
+**Mahmoud Hajri**, Senior Digital & AI Transformation Advisor.
+
+LinkedIn: https://www.linkedin.com/in/mahmoud-hajri/
+
 ## License
 
 MIT © Mahmoud Hajri
