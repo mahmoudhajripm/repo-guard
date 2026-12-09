@@ -1,39 +1,63 @@
-# repo-guard
+# repo-guard 🛡️
 
-A Claude skill that vets an untrusted repository, skill, plugin or MCP server **before** you use it.
+**Check a repository before you let Claude (or yourself) use it.**
 
-It reads the code without running anything and looks for:
+- **Hidden code:** auto-run hooks, invisible instructions, packed or binary code
+- **Data theft:** credential access, environment dumps, suspicious destinations
+- **Reputation and reviews:** project age, maintenance, issue complaints, outside feedback
+- **Fit:** compares what the project really does with what you need, before you install it
+- **Token waste:** huge instruction files, forced loops, "read everything", extra agents
 
-- hidden instructions and invisible characters
-- auto-run hooks
-- code that reads secrets and can send data out
-- instructions that waste tokens (read-everything rules, loops, forced extra agents)
+Read-only, standard library only, no dependencies. The scanner runs before the AI reads the target, and by default prints locations rather than file contents.
 
-Then it checks the project's reputation and open issues, compares the project with what you need, and gives a short report with a verdict: **do not use**, **use with caution**, **no red flags found** or **incomplete**.
-
-repo-guard never calls a project "safe". A clean result only means the static checks found no red flags. It does not check dependencies, code downloaded later, or git history.
-
-## Install
-
-Copy this folder into your agent's skills directory, for example `~/.claude/skills/repo-guard/`, then start a new session.
-
-## Use
-
-Ask your agent: "Check this repo for red flags before I use it", followed by a GitHub link or a local folder.
-
-Requirements: Python 3 for the scanner, and internet access to GitHub for the reputation check.
-
-## Layout
+## Install (Claude Code)
 
 ```
-SKILL.md
-scripts/scan.py
-scripts/reputation.py
-references/review-guide.md
-references/reviews-and-fit.md
-LICENSE
+/plugin marketplace add mahmoudhajripm/repo-guard
+/plugin install repo-guard@repo-guard
 ```
 
-## Licence
+Or copy `skills/repo-guard` into `~/.claude/skills/`.
 
-MIT. See `LICENSE`.
+Then ask: *"Use repo-guard on https://github.com/owner/project. I need it to ..."*
+
+## Command line
+
+```
+python3 -I skills/repo-guard/scripts/scan.py <https URL or directory> [--json] [--excerpts]
+python3 -I skills/repo-guard/scripts/reputation.py https://github.com/owner/repo
+```
+
+Exit codes: 0 no red flags, 1 review, 2 block, 3 incomplete. Needs Python 3.8+ (and git for URLs).
+
+## Limits
+
+Static pattern checks only. They can miss new or well-disguised attacks and can flag harmless code. Dependencies, submodules, remote downloads and git history are not analysed. Reputation uses GitHub's public API without a token (about 60 requests per hour, so roughly 12 checks). Stars and reviews can be faked. **A clean result is not proof of safety.** Run unknown code in a sandbox.
+
+## Scanning repo-guard itself
+
+It reports BLOCK on its own source, because the rules and test fixtures contain the attack patterns they look for. That is expected for security tooling: review the lines.
+
+## Tests
+
+```
+python3 -m unittest discover -s tests
+```
+
+---
+
+## Français
+
+Vérifiez un dépôt **avant** de l'utiliser : code caché, vol ou envoi de données, gaspillage de tokens. Analyse statique en lecture seule : un résultat propre ne garantit pas la sécurité.
+
+## العربية
+
+<div dir="rtl">
+
+افحص أي مستودع قبل استعماله: الشيفرة المخفية، وسرقة البيانات أو إرسالها، وإهدار الرموز (tokens). الفحص ساكن وللقراءة فقط، والنتيجة النظيفة لا تضمن الأمان.
+
+</div>
+
+## License
+
+MIT © Mahmoud Hajri
