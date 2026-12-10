@@ -38,6 +38,19 @@ Static pattern checks only. They can miss new or well-disguised attacks and can 
 
 It reports BLOCK on its own source, because the rules and test fixtures contain the attack patterns they look for. That is expected for security tooling: review the lines.
 
+## Daily threat watch
+
+A GitHub workflow (`.github/workflows/threat-watch.yml`) runs every day and opens an issue with new reports from independent sources:
+
+- **US:** GitHub Advisory Database (reviewed and malware advisories), CISA Known Exploited Vulnerabilities
+- **EU:** ENISA European Vulnerability Database
+- **JP:** JVN iPedia (JPCERT/CC and IPA)
+- **China:** CNVD is read by hand, never automatically
+
+A CVE reported by more than one region is flagged, and a source that fails is listed, so a blind spot is visible. Nothing changes the rules automatically. To update them, ask Claude: *Review this threat watch with repo-guard*. It follows `skills/repo-guard/references/threat-review.md` and proposes changes for you to approve.
+
+The skill itself stays offline and read-only. Only this maintainer tooling (`tools/threat_watch.py`) reaches the network. GitHub pauses scheduled workflows after 60 days without repository activity, so check the Actions tab now and then.
+
 ## Tests
 
 ```

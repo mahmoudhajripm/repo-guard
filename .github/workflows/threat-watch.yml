@@ -1,0 +1,42 @@
+name: threat watch
+
+# Daily digest of new vulnerability and malware reports from US, EU and JP sources.
+# It only opens an issue. It never edits a rule: a person reviews the report
+# (with Claude, see skills/repo-guard/references/threat-review.md) and decides.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # every day, 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Look-back window in hours"
+        default: "26"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the digest
+        id: digest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HOURS: ${{ github.event.inputs.hours || '26' }}
+        run: python3 -I tools/threat_watch.py --hours "$HOURS" --out threat-watch.md
+      - name: Show the digest in the run summary
+        run: cat threat-watch.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open an issue when there is something to review
+        if: steps.digest.outputs.has_report == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create threat-watch --color D93F0B \
+            --description "Daily threat digest to review" 2>/dev/null || true
+          gh issue create --title "Threat watch $(date -u +%F)" \
+            --label threat-watch --body-file threat-watch.md
