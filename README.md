@@ -28,7 +28,7 @@ python3 -I skills/repo-guard/scripts/scan.py <https URL or directory> [--json] [
 python3 -I skills/repo-guard/scripts/reputation.py https://github.com/owner/repo
 ```
 
-Exit codes: 0 no red flags, 1 review, 2 block, 3 incomplete. Needs Python 3.8+ (and git for URLs).
+Exit codes: 0 no red flags, 1 review, 2 block, 3 incomplete. Needs Python 3.9+, tested on 3.9 to 3.13 (and git for URLs).
 
 ## Limits
 
