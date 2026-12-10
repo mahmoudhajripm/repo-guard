@@ -49,12 +49,12 @@ JVN_RE = re.compile(r"^JVNDB-\d{4}-\d+$")
 def clean(text, n=240):
     """Shorten and neutralise untrusted text so it cannot ping, link or format."""
     s = "" if text is None else str(text)
-    s = re.sub(r"[\x00-\x1f\x7f​-‏‪-‮⁠﻿]", " ", s)
+    s = re.sub(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060\ufeff]", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     if len(s) > n:
         s = s[: n - 1].rstrip() + "…"
     s = re.sub(r"https?://", "hxxp://", s, flags=re.I)
-    s = s.replace("@", "@​")
+    s = s.replace("@", "@\u200b")
     return re.sub(r"([\\`*_\[\]<>!|#~])", r"\\\1", s)
 
 
@@ -62,7 +62,7 @@ def parse_time(value):
     """Parse the date formats these sources use. Returns an aware UTC datetime or None."""
     if not value:
         return None
-    s = str(value).replace(" ", " ").replace("\xa0", " ").strip()
+    s = str(value).replace("\u202f", " ").replace("\xa0", " ").strip()
     try:
         d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
         return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)

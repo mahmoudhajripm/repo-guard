@@ -26,7 +26,7 @@ JVN = b"""<?xml version="1.0" encoding="UTF-8"?>
 class Parsers(unittest.TestCase):
     def test_euvd_dates_and_ids(self):
         rows = [{"id": "EUVD-2026-102427", "description": "BeyondTrust Remote Support flaw",
-                 "dateUpdated": "Dec 9, 2026, 9:55:27 AM", "baseScore": 9.3,
+                 "dateUpdated": "Dec 9, 2026, 9:55:27\u202fAM", "baseScore": 9.3,
                  "aliases": "CVE-2026-102764\nGHSA-pf95-v8m2-73q8",
                  "enisaIdVendor": [{"vendor": {"name": "BeyondTrust"}}]},
                 {"id": "BAD", "dateUpdated": "Dec 9, 2026, 3:55:27 AM"},
