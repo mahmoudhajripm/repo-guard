@@ -36,7 +36,7 @@ JVN_URL = "https://jvndb.jvn.jp/en/rss/jvndb_new.rdf"
 # Topics that matter for AI agents, skills, plugins and their supply chain.
 RELEVANT = re.compile(
     r"\b(mcp|model context protocol|claude|anthropic|openai|llm|ai agents?|coding agents?|agentic|"
-    r"ai assistant|prompt injection|agent skills?|copilot|cursor|langchain|llamaindex|ollama|"
+    r"ai assistant|prompt injection|skills?|copilot|cursor|langchain|llamaindex|ollama|"
     r"gemini|codex|ide extension|vscode extension|github actions?)\b", re.I)
 
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.I)
@@ -84,19 +84,34 @@ def cves_in(*texts):
 
 
 # ---------------------------------------------------------------- fetching
-def fetch(url, headers=None, timeout=30, tries=3):
+def fetch_resp(url, headers=None, timeout=30, tries=3):
+    """Return (body bytes, response headers)."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
     last = None
     for _ in range(tries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 data = r.read(MAX_BODY + 1)
+                hdrs = r.headers
             if len(data) > MAX_BODY:
                 raise ValueError("response larger than %d bytes" % MAX_BODY)
-            return data
+            return data, hdrs
         except (urllib.error.URLError, TimeoutError, ValueError) as e:
             last = e
     raise RuntimeError("%s: %s" % (type(last).__name__, last))
+
+
+def fetch(url, headers=None, timeout=30, tries=3):
+    return fetch_resp(url, headers, timeout, tries)[0]
+
+
+def next_link(link_header):
+    """URL of rel="next" in a Link header, only if it stays on api.github.com."""
+    for part in (link_header or "").split(","):
+        m = re.match(r'\s*<([^>]+)>\s*;\s*rel="next"', part)
+        if m and m.group(1).startswith("https://api.github.com/advisories"):
+            return m.group(1)
+    return None
 
 
 # ---------------------------------------------------------------- parsers
@@ -115,15 +130,16 @@ def parse_ghsa(rows, cutoff, kind):
         names = ", ".join(sorted({p.get("name", "") for p in pkgs if p.get("name")})[:3])
         sev = str(a.get("severity") or "unknown").lower()
         text = "%s %s" % (a.get("summary", ""), a.get("description", "")[:2000])
-        relevant = (kind == "malware" or bool(RELEVANT.search(text))
-                    or ("actions" in eco and sev in ("high", "critical")))
+        text = re.sub(r"[-_/.@]", " ", text)  # "agent-skill-scanner" -> "agent skill scanner"
+        relevant = (bool(RELEVANT.search(text))
+                    or ("actions" in eco and sev in ("high", "critical") and kind != "malware"))
         items.append({
             "source": "GitHub Advisory Database (%s)" % kind, "region": "US", "id": gid,
             "cves": cves_in(a.get("cve_id"), a.get("summary")),
             "title": "%s [%s: %s]" % (a.get("summary", ""), "/".join(eco) or "?", names or "?"),
             "severity": sev, "when": when,
             "url": "https://github.com/advisories/" + gid, "relevant": relevant,
-            "tag": "malware" if kind == "malware" else "",
+            "tag": "malware" if kind == "malware" else "", "eco": eco,
         })
     return items
 
@@ -208,13 +224,20 @@ def collect(cutoff, ghsa_token=None):
         gh_headers["Authorization"] = "Bearer " + ghsa_token
 
     def ghsa(kind):
-        out = []
-        for page in range(1, 6):
-            q = urllib.parse.urlencode({"type": kind, "sort": "updated", "direction": "desc",
-                                        "per_page": 100, "page": page})
-            rows = json.loads(fetch(GHSA_URL + "?" + q, gh_headers))
-            out.extend(parse_ghsa(rows, cutoff, kind))
-            if len(rows) < 100 or any(parse_time(r.get("updated_at")) < cutoff for r in rows if parse_time(r.get("updated_at"))):
+        """The advisories API pages with cursors (Link header), not page numbers."""
+        out, seen_ids = [], set()
+        url = GHSA_URL + "?" + urllib.parse.urlencode(
+            {"type": kind, "sort": "updated", "direction": "desc", "per_page": 100})
+        for _ in range(12):  # at most 1200 advisories per kind
+            body, hdrs = fetch_resp(url, gh_headers)
+            rows = json.loads(body)
+            for it in parse_ghsa(rows, cutoff, kind):
+                if it["id"] not in seen_ids:
+                    seen_ids.add(it["id"])
+                    out.append(it)
+            times = [parse_time(r.get("updated_at")) for r in rows]
+            url = next_link(hdrs.get("Link"))
+            if not url or not rows or any(t and t < cutoff for t in times):
                 break
         return out
 
@@ -255,7 +278,8 @@ def render(items, failures, now, hours):
     if multi:
         lines += ["## Reported by more than one region", "", ", ".join(sorted(multi)[:40]), ""]
     for region in ("US", "EU", "JP"):
-        rows = sorted(by_region.get(region, []), key=lambda i: i["when"], reverse=True)
+        rows = sorted(by_region.get(region, []),
+                      key=lambda i: (i["tag"] != "exploited", -i["when"].timestamp()))
         if not rows:
             continue
         lines += ["## %s: %d relevant item(s)" % (region, len(rows)), ""]
@@ -273,6 +297,16 @@ def render(items, failures, now, hours):
         if len(rows) > MAX_PER_SOURCE:
             lines.append("- …and %d more not listed." % (len(rows) - MAX_PER_SOURCE))
         lines.append("")
+    other = [i for i in items if not i["relevant"] and i["tag"] == "malware"]
+    if other:
+        counts = {}
+        for i in other:
+            for e in (i.get("eco") or ["?"]):
+                counts[e] = counts.get(e, 0) + 1
+        lines += ["## Other malware advisories", "",
+                  "%d malicious-package advisories not about agents, skills or MCP (%s). Not listed one by one; "
+                  "see https://github.com/advisories?query=type%%3Amalware" % (
+                      len(other), ", ".join("%s: %d" % (clean(k, 20), v) for k, v in sorted(counts.items()))), ""]
     if not shown:
         lines += ["No relevant new reports in this window.", ""]
     lines += ["## Next step", "",

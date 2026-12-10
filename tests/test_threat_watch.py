@@ -52,7 +52,7 @@ class Parsers(unittest.TestCase):
                  "updated_at": "2026-12-10T01:00:00Z", "vulnerabilities": []}]
         out = tw.parse_ghsa(rows, CUT, "reviewed")
         self.assertEqual([i["relevant"] for i in out], [True, False])
-        self.assertTrue(all(i["relevant"] for i in tw.parse_ghsa(rows, CUT, "malware")))
+        self.assertEqual([i["relevant"] for i in tw.parse_ghsa(rows, CUT, "malware")], [True, False])
 
     def test_jvn_window_and_link_check(self):
         out = tw.parse_jvn(JVN, CUT)
@@ -87,3 +87,25 @@ class Safety(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Pagination(unittest.TestCase):
+    def test_next_link_only_github_advisories(self):
+        ok = '<https://api.github.com/advisories?after=abc>; rel="next", <https://api.github.com/advisories?before=x>; rel="prev"'
+        self.assertEqual(tw.next_link(ok), "https://api.github.com/advisories?after=abc")
+        self.assertIsNone(tw.next_link('<https://evil.example/x>; rel="next"'))
+        self.assertIsNone(tw.next_link(None))
+
+    def test_malware_is_summarised_unless_about_agents(self):
+        rows = [{"ghsa_id": "GHSA-cfgh-jmpq-rvwx", "summary": "Malware in opencode-skills-collection",
+                 "severity": "critical", "updated_at": "2026-12-10T01:00:00Z",
+                 "vulnerabilities": [{"package": {"ecosystem": "npm", "name": "opencode-skills-collection"}}]},
+                {"ghsa_id": "GHSA-cfgh-jmpq-rvwc", "summary": "Malware in tvhome-lite",
+                 "severity": "critical", "updated_at": "2026-12-10T01:00:00Z",
+                 "vulnerabilities": [{"package": {"ecosystem": "npm", "name": "tvhome-lite"}}]}]
+        items = tw.parse_ghsa(rows, CUT, "malware")
+        self.assertEqual([i["relevant"] for i in items], [True, False])
+        text, n, f = tw.render(items, [], NOW, 26)
+        self.assertEqual(n, 1)
+        self.assertIn("1 malicious-package advisories", text)
+        self.assertNotIn("tvhome", text)
